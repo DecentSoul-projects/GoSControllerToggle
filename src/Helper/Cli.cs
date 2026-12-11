@@ -186,7 +186,7 @@ namespace ControllerToggle.Helper
             Console.WriteLine("External controllers counted for auto mode: " + scan.Externals.Count);
             foreach (ExternalController e in scan.Externals)
             {
-                Console.WriteLine("  - " + e.Name + "  [" + e.Kind + "]  " + e.InstanceId);
+                Console.WriteLine("  - " + e.Name + "  [" + e.Kind + ", " + (string.IsNullOrEmpty(e.Connection) ? "unknown connection" : e.Connection) + "]  " + e.InstanceId);
             }
 
             Console.WriteLine();

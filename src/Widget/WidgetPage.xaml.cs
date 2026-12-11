@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Gaming.XboxGameBar;
@@ -211,6 +212,8 @@ namespace ControllerToggleWidget
             MainButton.IsEnabled = false;
             AutoCheckBox.IsEnabled = false;
             ExternalText.Text = "";
+            ExternalList.Children.Clear();
+            ExternalHeader.Visibility = Visibility.Collapsed;
             ShowWarning("");
 
             switch (result)
@@ -300,7 +303,8 @@ namespace ControllerToggleWidget
             _builtInEnabled = GetBool(state, "builtInEnabled", true);
             bool autoMode = GetBool(state, "autoMode", false);
             int externalCount = (int)GetNumber(state, "externalCount", 0);
-            string externalNames = GetNames(state, "externalNames");
+            List<string> externalNames = GetStrings(state, "externalNames");
+            List<string> externalConnections = GetStrings(state, "externalConnections");
             string message = GetString(state, "message");
             string error = GetString(state, "error");
             string helperVersion = GetString(state, "helperVersion");
@@ -341,18 +345,18 @@ namespace ControllerToggleWidget
             AutoCheckBox.IsChecked = autoMode;
             AutoCheckBox.IsEnabled = true;
 
+            RenderExternals(externalNames, externalConnections);
             if (externalCount == 0)
             {
-                ExternalText.Text = "No external controllers connected.";
+                ExternalText.Text = "No other controllers connected.";
+            }
+            else if (autoMode && _builtInFound && !_builtInEnabled)
+            {
+                ExternalText.Text = "The built-in controller turns back on when " + (externalCount == 1 ? "this one disconnects." : "these disconnect.");
             }
             else
             {
-                string list = externalCount == 1 ? "External controller: " + externalNames : externalCount + " external controllers: " + externalNames;
-                if (autoMode && _builtInFound && !_builtInEnabled)
-                {
-                    list += ". The built-in controller turns back on when " + (externalCount == 1 ? "it disconnects." : "they disconnect.");
-                }
-                ExternalText.Text = list;
+                ExternalText.Text = "";
             }
 
             if (error.Length > 0)
@@ -371,6 +375,52 @@ namespace ControllerToggleWidget
             FooterText.Text = message.Length > 0
                 ? message
                 : "Helper " + helperVersion + " · widget " + GetPackageVersionText();
+        }
+
+        /// <summary>One row per external controller: gamepad icon, name, and how it's connected.</summary>
+        private void RenderExternals(List<string> names, List<string> connections)
+        {
+            ExternalHeader.Visibility = Visibility.Visible;
+            ExternalList.Children.Clear();
+            for (int i = 0; i < names.Count; i++)
+            {
+                string connection = i < connections.Count ? connections[i] : "";
+
+                var row = new Grid();
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var icon = new FontIcon { Glyph = "", FontSize = 16, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(icon, 0);
+                row.Children.Add(icon);
+
+                var name = new TextBlock
+                {
+                    Text = names[i],
+                    TextWrapping = TextWrapping.Wrap,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Style = (Style)Application.Current.Resources["BodyTextBlockStyle"]
+                };
+                Grid.SetColumn(name, 1);
+                row.Children.Add(name);
+
+                if (connection.Length > 0)
+                {
+                    var tag = new TextBlock
+                    {
+                        Text = connection,
+                        Margin = new Thickness(10, 0, 0, 0),
+                        Opacity = 0.7,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"]
+                    };
+                    Grid.SetColumn(tag, 2);
+                    row.Children.Add(tag);
+                }
+
+                ExternalList.Children.Add(new Border { Style = (Style)this.Resources["ExternalRowStyle"], Child = row });
+            }
         }
 
         private void SetPill(string text, SolidColorBrush brush)
@@ -454,27 +504,20 @@ namespace ControllerToggleWidget
             return fallback;
         }
 
-        private static string GetNames(JsonObject o, string key)
+        /// <summary>A JSON array of strings, keeping positions (non-strings become "").</summary>
+        private static List<string> GetStrings(JsonObject o, string key)
         {
+            var list = new List<string>();
             IJsonValue value;
             if (!o.TryGetValue(key, out value) || value == null || value.ValueType != JsonValueType.Array)
             {
-                return "";
+                return list;
             }
-            var names = new StringBuilder();
             foreach (IJsonValue item in value.GetArray())
             {
-                if (item == null || item.ValueType != JsonValueType.String)
-                {
-                    continue;
-                }
-                if (names.Length > 0)
-                {
-                    names.Append(", ");
-                }
-                names.Append(item.GetString());
+                list.Add(item != null && item.ValueType == JsonValueType.String ? item.GetString() : "");
             }
-            return names.ToString();
+            return list;
         }
     }
 }

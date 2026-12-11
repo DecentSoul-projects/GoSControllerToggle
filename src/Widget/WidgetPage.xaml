@@ -7,6 +7,16 @@
     mc:Ignorable="d"
     Background="Transparent">
 
+    <Page.Resources>
+        <!-- Row for one external controller (built in RenderExternals). ThemeResource here
+             follows the page's RequestedTheme, which tracks Game Bar's theme. -->
+        <Style x:Key="ExternalRowStyle" TargetType="Border">
+            <Setter Property="Padding" Value="10,6,10,6" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Background" Value="{ThemeResource SystemControlBackgroundBaseLowBrush}" />
+        </Style>
+    </Page.Resources>
+
     <Grid>
         <!-- Follows Game Bar's theme and opacity (see ApplyTheme). -->
         <Grid x:Name="BackgroundGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" />
@@ -69,10 +79,18 @@
                     <TextBlock Text="Turn off automatically while an external controller is connected" TextWrapping="Wrap" />
                 </CheckBox>
 
-                <TextBlock x:Name="ExternalText"
-                           Style="{ThemeResource CaptionTextBlockStyle}"
-                           TextWrapping="Wrap"
-                           Opacity="0.85" />
+                <!-- External controllers: one row each, filled in by RenderExternals. -->
+                <StackPanel Spacing="6">
+                    <TextBlock x:Name="ExternalHeader"
+                               Text="Other controllers"
+                               Visibility="Collapsed"
+                               Style="{ThemeResource BaseTextBlockStyle}" />
+                    <StackPanel x:Name="ExternalList" Spacing="4" />
+                    <TextBlock x:Name="ExternalText"
+                               Style="{ThemeResource CaptionTextBlockStyle}"
+                               TextWrapping="Wrap"
+                               Opacity="0.85" />
+                </StackPanel>
 
                 <TextBlock x:Name="WarningText"
                            Style="{ThemeResource CaptionTextBlockStyle}"

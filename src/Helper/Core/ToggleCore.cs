@@ -547,9 +547,11 @@ namespace ControllerToggle.Helper
         {
             BuiltInController b = scan.BuiltIn;
             var names = new List<string>();
+            var connections = new List<string>();
             foreach (ExternalController e in scan.Externals)
             {
                 names.Add(e.Name);
+                connections.Add(e.Connection ?? "");
             }
 
             return new JsonWriter()
@@ -565,6 +567,7 @@ namespace ControllerToggle.Helper
                 .Add("manualDisabled", settings.ManualDisabled)
                 .Add("externalCount", scan.Externals.Count)
                 .Add("externalNames", names)
+                .Add("externalConnections", connections)
                 .Add("message", message ?? "")
                 .Add("error", error ?? "")
                 .ToString();

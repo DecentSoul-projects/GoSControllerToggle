@@ -137,6 +137,9 @@ namespace ControllerToggle.Helper
         public string Name;
         public string InstanceId;
         public string Kind;
+
+        /// <summary>"USB", "Bluetooth", "Xbox Wireless", "Xbox 360 Wireless", or "" if unknown.</summary>
+        public string Connection;
     }
 
     internal sealed class ScanResult
@@ -343,8 +346,53 @@ namespace ControllerToggle.Helper
                 Key = key,
                 Name = string.IsNullOrEmpty(node.Name) ? "Controller" : node.Name,
                 InstanceId = node.InstanceId,
-                Kind = kind
+                Kind = kind,
+                Connection = ConnectionOf(node)
             };
+        }
+
+        // USB dongles that pair wireless Xbox pads; the pads appear as children of the dongle.
+        private static readonly string[] XboxWirelessAdapters = { "VID_045E&PID_02E6", "VID_045E&PID_02FE", "VID_045E&PID_02F9", "VID_045E&PID_091E" };
+        private const string Xbox360WirelessReceiver = "VID_045E&PID_0719";
+
+        /// <summary>How an external controller is connected, read from its device lineage.</summary>
+        public static string ConnectionOf(DeviceNode node)
+        {
+            // Bluetooth first: on many handhelds the Bluetooth radio itself hangs off USB, so a
+            // Bluetooth pad also has USB\ ancestors.
+            foreach (string id in node.Lineage)
+            {
+                if (id.StartsWith("BTHENUM\\", StringComparison.OrdinalIgnoreCase)
+                    || id.StartsWith("BTHLEDEVICE\\", StringComparison.OrdinalIgnoreCase)
+                    || id.StartsWith("BTHLE\\", StringComparison.OrdinalIgnoreCase)
+                    || id.IndexOf("{00001124-0000-1000-8000-00805F9B34FB}", StringComparison.OrdinalIgnoreCase) >= 0
+                    || id.IndexOf("{00001812-0000-1000-8000-00805F9B34FB}", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return "Bluetooth";
+                }
+            }
+            foreach (string id in node.Lineage)
+            {
+                foreach (string adapter in XboxWirelessAdapters)
+                {
+                    if (id.IndexOf(adapter, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return "Xbox Wireless";
+                    }
+                }
+                if (id.IndexOf(Xbox360WirelessReceiver, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return "Xbox 360 Wireless";
+                }
+            }
+            foreach (string id in node.Lineage)
+            {
+                if (id.StartsWith("USB\\", StringComparison.OrdinalIgnoreCase))
+                {
+                    return "USB";
+                }
+            }
+            return "";
         }
 
         private static bool IsGameHid(uint devInst)
