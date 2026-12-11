@@ -33,9 +33,9 @@ $Signing   = Join-Path $Root 'signing'
 $Publisher = 'CN=ControllerToggle'
 $MinSdk    = [version]'10.0.19041.0'
 
-# Package version: 1.0.<yyDDD>.<HHmm> so every build installs over the previous one.
+# Package version: 1.1.<yyDDD>.<HHmm> so every build installs over the previous one.
 $now = Get-Date
-$Version = '1.0.{0}{1}.{2}' -f $now.ToString('yy'), $now.DayOfYear.ToString('000'), ($now.Hour * 100 + $now.Minute)
+$Version = '1.1.{0}{1}.{2}' -f $now.ToString('yy'), $now.DayOfYear.ToString('000'), ($now.Hour * 100 + $now.Minute)
 
 function Step([string]$text) {
     Write-Host ''

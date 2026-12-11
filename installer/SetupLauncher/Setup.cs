@@ -7,8 +7,8 @@ using System.Reflection;
 [assembly: AssemblyTitle("Controller Toggle Setup")]
 [assembly: AssemblyDescription("Installs the Controller Toggle Xbox Game Bar widget and its helper service.")]
 [assembly: AssemblyProduct("Controller Toggle")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace ControllerToggle.Setup
 {
