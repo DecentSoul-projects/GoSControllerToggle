@@ -88,8 +88,8 @@ protecting you either way.
 - A manual "off" stays off after a restart, until you turn it back on.
 
 Turning it off takes about a second: the helper briefly power-cycles the controller's USB port,
-which looks to Windows and your apps like unplugging it. The Go S's built-in keyboard and touchpad
-share that port, so they blink off for a moment too.
+which looks to Windows and your apps like unplugging it. Other parts of the built-in controls on
+that USB connection, such as the Go S's built-in keyboard, can blink off for a moment too.
 
 ## Uninstall
 
