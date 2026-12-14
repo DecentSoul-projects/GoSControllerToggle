@@ -87,8 +87,9 @@ protecting you either way.
   disconnects.
 - A manual "off" stays off after a restart, until you turn it back on.
 
-If a game or Steam is using the controller, turning it off takes about 5 seconds: Windows tries
-to stop it politely first, then the helper power-cycles its USB port to finish.
+Turning it off takes about a second: the helper briefly power-cycles the controller's USB port,
+which looks to Windows and your apps like unplugging it. The Go S's built-in keyboard and touchpad
+share that port, so they blink off for a moment too.
 
 ## Uninstall
 
@@ -127,10 +128,22 @@ controller back on, then removes the service, the widget and the certificate.
 
 ### Turning the controller off
 
-It uses the same mechanism as Handheld Hardware Tools' "toggle controller", which is also
-Device Manager's disable path: SetupDi `DIF_PROPERTYCHANGE` with `DICS_DISABLE` and
-`DICS_FLAG_GLOBAL`, followed by a USB port power-cycle when the device can't be stopped live.
-There are two differences:
+The controller ends up disabled exactly as if you'd disabled it in Device Manager, but it gets
+there differently. Device Manager, `pnputil` and Handheld Hardware Tools' "toggle controller" all
+use SetupDi `DIF_PROPERTYCHANGE` with `DICS_DISABLE`, which first sends a *query-remove* to every
+app that has the controller open. On Windows 11 (seen on a Legion Go S, December 2026), that
+request alone breaks Windows' controller navigation, for **every** controller, until you
+restart: Xbox Game Bar and the taskbar stop responding to the D-pad and A/B, even if the request
+is turned down and the controller stays on. Explorer and Steam hold the controller open all the
+time, so this hits every disable during a session.
+
+Controller Toggle therefore never sends that request. It writes "disabled" into the device's
+ConfigFlags (`SPDRP_CONFIGFLAGS`, the same flag Device Manager records), then power-cycles the
+controller's USB port (`IOCTL_USB_HUB_CYCLE_PORT`). Apps see an ordinary unplug, which Windows
+handles fine, and the controller comes back already disabled. Turning it back on uses
+`DICS_ENABLE`, which sends no query-remove.
+
+Compared with HHT there are two more differences:
 
 - **It targets the right device.** HHT disables whichever XInput device it enumerates first,
   which can be your external pad. Controller Toggle looks for the node of a known handheld
@@ -140,9 +153,8 @@ There are two differences:
   touchpad, keyboard or vendor interfaces. On other handhelds, an XInput device counts as
   built-in if its parent chain contains a known handheld's VID/PID, or failing that if Windows
   puts it in the "part of this PC" device container.
-- **It only power-cycles the port when needed** (`IOCTL_USB_HUB_CYCLE_PORT`). That's when an app
-  such as Steam holds the controller open and Windows reports that a restart is required, or
-  reports an error after already recording the change.
+- **Game Bar keeps working.** Because no query-remove is sent, controller navigation in Game Bar
+  and the taskbar survives the switch.
 
 Windows stores the disabled state, so a manual "off" survives a reboot. Auto mode re-evaluates
 at every start. GoTweaks and HandheldCompanion *hide* the controller with HidHide instead, which

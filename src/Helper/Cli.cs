@@ -105,7 +105,9 @@ namespace ControllerToggle.Helper
                 return 1;
             }
 
-            ChangeResult result = SetupApi.SetEnabled(scan.BuiltIn.Node.InstanceId, enable);
+            // Same rule as the service: turning off records the flag and cycles the port, never
+            // DIF_PROPERTYCHANGE (its query-remove breaks Windows' controller navigation).
+            ChangeResult result = enable ? SetupApi.SetEnabled(scan.BuiltIn.Node.InstanceId, true) : SetupApi.MarkDisabled(scan.BuiltIn.Node.InstanceId);
             if (!result.Success)
             {
                 Console.Error.WriteLine(result.Message);

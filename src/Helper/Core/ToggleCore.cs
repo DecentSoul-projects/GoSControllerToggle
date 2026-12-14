@@ -272,7 +272,11 @@ namespace ControllerToggle.Helper
             }
 
             Log.Info((desiredDisabled ? "Disabling " : "Enabling ") + b.Node.InstanceId + " (" + reason + ")");
-            ChangeResult result = SetupApi.SetEnabled(b.Node.InstanceId, !desiredDisabled);
+            // Turning off never goes through DIF_PROPERTYCHANGE: its query-remove breaks Windows'
+            // controller navigation (Game Bar, taskbar) for every controller until reboot, even when
+            // it's vetoed. MarkDisabled records the flag silently and the port cycle below applies
+            // it, which apps see as an ordinary unplug. Turning on sends no query-remove.
+            ChangeResult result = desiredDisabled ? SetupApi.MarkDisabled(b.Node.InstanceId) : SetupApi.SetEnabled(b.Node.InstanceId, true);
             if (!result.Success && DisabledFlagIs(b, desiredDisabled))
             {
                 // Seen on the Legion Go S: disabling returns ERROR_INVALID_DATA after ~5 s, yet Windows
@@ -294,7 +298,9 @@ namespace ControllerToggle.Helper
             _lastFailureTarget = "";
             if (result.NeedsRestart)
             {
-                Log.Info("Windows says the change needs a restart (the controller is in use); cycling its USB port.");
+                Log.Info(desiredDisabled
+                    ? "Recorded 'disabled'; cycling the controller's USB port so it takes effect."
+                    : "Windows says the change needs a restart (the controller is in use); cycling its USB port.");
                 _lastCycleUtc = DateTime.UtcNow;
                 CycleOrReport(b, desiredDisabled);
             }

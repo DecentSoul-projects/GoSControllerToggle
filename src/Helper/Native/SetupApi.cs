@@ -121,6 +121,62 @@ namespace ControllerToggle.Helper.Native
         [DllImport("setupapi.dll", SetLastError = true)]
         private static extern bool SetupDiDestroyDeviceInfoList(IntPtr DeviceInfoSet);
 
+        private const uint SPDRP_CONFIGFLAGS = 0x0000000A;
+        private const uint CONFIGFLAG_DISABLED = 0x00000001;
+
+        [DllImport("setupapi.dll", SetLastError = true)]
+        private static extern bool SetupDiGetDeviceRegistryPropertyW(IntPtr DeviceInfoSet, ref SP_DEVINFO_DATA DeviceInfoData, uint Property, out uint PropertyRegDataType, byte[] PropertyBuffer, uint PropertyBufferSize, out uint RequiredSize);
+
+        [DllImport("setupapi.dll", SetLastError = true)]
+        private static extern bool SetupDiSetDeviceRegistryPropertyW(IntPtr DeviceInfoSet, ref SP_DEVINFO_DATA DeviceInfoData, uint Property, byte[] PropertyBuffer, uint PropertyBufferSize);
+
+        /// <summary>
+        /// Records "disabled" in the device's ConfigFlags WITHOUT asking Windows to stop the device.
+        /// DIF_PROPERTYCHANGE sends a query-remove to every app that has the device open, and on
+        /// Windows 11 that request alone (even when it's vetoed) breaks system controller
+        /// navigation (Game Bar, taskbar) for every controller until reboot. Writing the flag sends
+        /// nothing; the flag takes effect the next time the device starts, e.g. after a USB port
+        /// cycle, which apps see as an ordinary unplug.
+        /// </summary>
+        public static ChangeResult MarkDisabled(string instanceId)
+        {
+            IntPtr set = SetupDiCreateDeviceInfoList(IntPtr.Zero, IntPtr.Zero);
+            if (set == InvalidHandleValue || set == IntPtr.Zero)
+            {
+                return ChangeResult.Fail("SetupDiCreateDeviceInfoList", Marshal.GetLastWin32Error());
+            }
+
+            try
+            {
+                var devInfo = new SP_DEVINFO_DATA();
+                devInfo.cbSize = (uint)Marshal.SizeOf(typeof(SP_DEVINFO_DATA));
+                if (!SetupDiOpenDeviceInfoW(set, instanceId, IntPtr.Zero, 0, ref devInfo))
+                {
+                    return ChangeResult.Fail("Opening the device", Marshal.GetLastWin32Error());
+                }
+
+                uint flags = 0;
+                var buffer = new byte[4];
+                uint type;
+                uint required;
+                if (SetupDiGetDeviceRegistryPropertyW(set, ref devInfo, SPDRP_CONFIGFLAGS, out type, buffer, 4, out required))
+                {
+                    flags = BitConverter.ToUInt32(buffer, 0);
+                }
+
+                byte[] updated = BitConverter.GetBytes(flags | CONFIGFLAG_DISABLED);
+                if (!SetupDiSetDeviceRegistryPropertyW(set, ref devInfo, SPDRP_CONFIGFLAGS, updated, 4))
+                {
+                    return ChangeResult.Fail("Recording the disabled flag", Marshal.GetLastWin32Error());
+                }
+                return new ChangeResult { Success = true, NeedsRestart = true, Message = "" };
+            }
+            finally
+            {
+                SetupDiDestroyDeviceInfoList(set);
+            }
+        }
+
         public static ChangeResult SetEnabled(string instanceId, bool enable)
         {
             IntPtr set = SetupDiCreateDeviceInfoList(IntPtr.Zero, IntPtr.Zero);
